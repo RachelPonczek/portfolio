@@ -1,0 +1,56 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #111;
+    font-family: system-ui, -apple-system, sans-serif;
+    color: #fff;
+}
+
+#scene {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+}
+
+#loader {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #111;
+    z-index: 20;
+    font-size: 1.2rem;
+    transition: opacity 0.5s ease;
+}
+
+#loader.hidden {
+    opacity: 0;
+    pointer-events: none;
+}
+
+#hud {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    z-index: 10;
+    pointer-events: none;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+#hud h1 {
+    font-size: 1.5rem;
+    margin-bottom: 4px;
+}
+
+#hud p {
+    font-size: 0.9rem;
+    opacity: 0.85;
+}
