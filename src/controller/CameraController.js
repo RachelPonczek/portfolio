@@ -23,7 +23,7 @@ export class CameraController {
 
         const lookDir = lookTarget.sub(startPos).normalize();
         this.controls.target.copy(startPos).addScaledVector(lookDir, 0.1);
-        this.controls.update();
+        this.update();
     }
 
     update() {

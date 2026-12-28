@@ -1,9 +1,9 @@
 export const SceneConfig = {
-    glbPath: './assets/gallery.glb',
+    glbPath: './assets/island.glb',
     exrPath: './assets/decor.exr',
 
     camera: {
-        fov: 60,
+        fov: 65,
         near: 0.1,
         far: 1000,
         startPos: { x: 4.13, y: 7.0, z: -3.27 },
@@ -24,10 +24,10 @@ export const SceneConfig = {
     },
 
     pedestalNames: [
-        'Pedestal_low',
-        'Pedestal_low.001',
-        'Pedestal_low.002',
-        'Pedestal_low.003',
-        'Pedestal_low.004',
+        'P1',
+        'P2',
+        'P3',
+        'P4',
+        'P5',
     ],
 };
