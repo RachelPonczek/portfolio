@@ -1,6 +1,5 @@
 export const contentFr = {
     ui: {
-        subtitle: 'Cliquez sur un hologramme pour explorer',
         close: 'Fermer',
         langToggle: 'EN',
         previewHint: '[ Cliquer pour inspecter ]',
@@ -8,6 +7,27 @@ export const contentFr = {
         skillsLabel: 'Compétences mises en œuvre',
         evidenceLabel: 'Preuve de réalisation',
         linksLabel: 'Liens',
+
+        menu: {
+            tag: 'Menu - Pause',
+            title: 'Rachel Ponczek--Flores',
+            role: 'Étudiante en BUT Informatique — IUT de Montpellier-Sète',
+            aboutTitle: 'À propos de ce portfolio',
+            aboutText:
+                'Ce portfolio interactif en 3D regroupe mon parcours, mes projets académiques et personnels ainsi que les compétences développées au cours de ma formation.',
+            controlsTitle: 'Navigation',
+            controlsText:
+                'Déplacez la souris pour tourner la vue · Cliquez sur un hologramme (00 à 04) pour ouvrir sa fiche · Appuyez sur Échap pour ouvrir ou fermer ce menu.',
+            contactTitle: 'Contacts',
+            emailLabel: 'Email',
+            email: 'rachelponczek@gmail.com', // à remplacer
+            linkedinLabel: 'LinkedIn',
+            linkedinUrl: 'https://www.linkedin.com/', // à remplacer
+            githubLabel: 'GitHub',
+            githubUrl: 'https://github.com/', // à remplacer
+            langLabel: 'Langue',
+            closeBtn: 'Reprendre la visite',
+        },
     },
 
     pedestals: [

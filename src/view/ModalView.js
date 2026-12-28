@@ -8,7 +8,6 @@ export class ModalView {
         this.bodyEl = document.querySelector('#holo-body');
         this.closeBtn = document.querySelector('#holo-close');
         this.langBtn = document.querySelector('#lang-btn');
-        this.subtitleEl = document.querySelector('#hud-subtitle');
 
         this.isAnimating = false;
         this.currentIndex = null;
@@ -25,7 +24,6 @@ export class ModalView {
     }
 
     updateLanguage(content) {
-        this.subtitleEl.textContent = content.ui.subtitle;
         this.langBtn.textContent = content.ui.langToggle;
         this.closeBtn.setAttribute('aria-label', content.ui.close);
 

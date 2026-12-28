@@ -1,30 +1,42 @@
 import * as THREE from 'three';
 
 export class HologramView {
-    constructor(pedestalNames, scale = 3) {
+    constructor(pedestalNames, scale = 4) {
         this.pedestalNames = pedestalNames;
         this.scale = scale;
         this.holograms = [];
         this.hitTargets = [];
+        this.tmpWorldPos = new THREE.Vector3();
     }
 
     /**
-     * Creates a vertical gradient texture (bright at the base, fading to 0 near the panel).
+     * Texture de faisceau avec dégradé vertical et fines stries lumineuses.
      */
     createBeamTexture() {
         const canvas = document.createElement('canvas');
-        canvas.width = 64;
+        canvas.width = 128;
         canvas.height = 128;
         const ctx = canvas.getContext('2d');
 
+        // Dégradé principal (lumineux en bas, transparent en haut)
         const grad = ctx.createLinearGradient(0, canvas.height, 0, 0);
         grad.addColorStop(0.0, 'rgba(56, 189, 248, 0.55)');
-        grad.addColorStop(0.35, 'rgba(56, 189, 248, 0.25)');
+        grad.addColorStop(0.35, 'rgba(56, 189, 248, 0.24)');
         grad.addColorStop(0.8, 'rgba(56, 189, 248, 0.05)');
         grad.addColorStop(1.0, 'rgba(56, 189, 248, 0.0)');
-
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Fines stries verticales pour donner de la matière
+        ctx.globalCompositeOperation = 'lighter';
+        for (let x = 8; x < canvas.width; x += 14) {
+            const rayGrad = ctx.createLinearGradient(0, canvas.height, 0, 0);
+            rayGrad.addColorStop(0.0, 'rgba(186, 230, 253, 0.25)');
+            rayGrad.addColorStop(0.6, 'rgba(56, 189, 248, 0.08)');
+            rayGrad.addColorStop(1.0, 'rgba(56, 189, 248, 0.0)');
+            ctx.fillStyle = rayGrad;
+            ctx.fillRect(x, 0, 2, canvas.height);
+        }
 
         const texture = new THREE.CanvasTexture(canvas);
         texture.colorSpace = THREE.SRGBColorSpace;
@@ -32,7 +44,7 @@ export class HologramView {
     }
 
     /**
-     * Creates a soft radial glow texture for the flat halo on top of each pedestal.
+     * Halo radial doux posé à plat sur le socle.
      */
     createBaseGlowTexture() {
         const canvas = document.createElement('canvas');
@@ -55,8 +67,8 @@ export class HologramView {
     }
 
     /**
-     * Builds a flat trapezoid matching the panel's bottom width at the top
-     * and narrowing to the pedestal glow at the bottom.
+     * Géométrie trapézoïdale alignée sur la largeur de la carte en haut
+     * et resserrée au niveau du socle en bas.
      */
     createTrapezoidGeometry(topWidth, bottomWidth, height) {
         const tw = topWidth / 2;
@@ -86,8 +98,7 @@ export class HologramView {
     }
 
     /**
-     * Finds the 5 pedestals in the loaded glTF model and creates a floating
-     * hologram + trapezoidal projection beam + base glow halo above each one.
+     * Crée les 5 hologrammes multicouches et leurs faisceaux statiques.
      */
     createFromModel(model, scene, content) {
         this.dispose();
@@ -110,47 +121,88 @@ export class HologramView {
             const center = new THREE.Vector3();
             box.getCenter(center);
 
+            // Groupe principal fixe sur le socle
             const group = new THREE.Group();
             const baseY = box.max.y + 0.9 * this.scale;
             group.position.set(center.x, baseY, center.z);
             group.scale.setScalar(this.scale);
 
-            // 1. Canvas texture for the holographic preview panel
-            const canvas = document.createElement('canvas');
-            canvas.width = 512;
-            canvas.height = 300;
-            const texture = new THREE.CanvasTexture(canvas);
-            texture.colorSpace = THREE.SRGBColorSpace;
+            // 1. Groupe flottant de la carte (contient les couches de relief)
+            const cardGroup = new THREE.Group();
+            group.add(cardGroup);
+
+            // Couche arrière : fond sombre + scanlines + cadre (sert aussi de hit target)
+            const backCanvas = document.createElement('canvas');
+            backCanvas.width = 512;
+            backCanvas.height = 300;
+            const backTexture = new THREE.CanvasTexture(backCanvas);
+            backTexture.colorSpace = THREE.SRGBColorSpace;
 
             const panelGeo = new THREE.PlaneGeometry(1.5, 0.88);
-            const panelMat = new THREE.MeshBasicMaterial({
-                map: texture,
+            const backMat = new THREE.MeshBasicMaterial({
+                map: backTexture,
                 transparent: true,
-                opacity: 0.95,
+                opacity: 0.92,
                 side: THREE.DoubleSide,
                 depthWrite: false,
             });
 
-            const panel = new THREE.Mesh(panelGeo, panelMat);
-            panel.userData.pedestalIndex = index;
-            panel.name = `hologram_panel_${index}`;
-            group.add(panel);
+            const backPanel = new THREE.Mesh(panelGeo, backMat);
+            backPanel.position.z = -0.025;
+            backPanel.userData.pedestalIndex = index;
+            backPanel.name = `hologram_panel_${index}`;
+            cardGroup.add(backPanel);
 
-            // 2. Trapezoidal light beam attached to the panel so it rotates with it
-            const beamMat = new THREE.MeshBasicMaterial({
+            // Couche avant : texte et coins lumineux (effet parallaxe)
+            const frontCanvas = document.createElement('canvas');
+            frontCanvas.width = 512;
+            frontCanvas.height = 300;
+            const frontTexture = new THREE.CanvasTexture(frontCanvas);
+            frontTexture.colorSpace = THREE.SRGBColorSpace;
+
+            const frontMat = new THREE.MeshBasicMaterial({
+                map: frontTexture,
+                transparent: true,
+                opacity: 0.98,
+                side: THREE.DoubleSide,
+                depthWrite: false,
+            });
+
+            const frontPanel = new THREE.Mesh(panelGeo, frontMat);
+            frontPanel.position.z = 0.035;
+            cardGroup.add(frontPanel);
+
+            // 2. Faisceau volumétrique statique (2 plans légèrement espacés pour le relief)
+            const beamGroup = new THREE.Group();
+            beamGroup.position.y = -0.43;
+            group.add(beamGroup);
+
+            const beamMatFront = new THREE.MeshBasicMaterial({
                 map: beamTexture,
                 transparent: true,
-                opacity: 0.85,
+                opacity: 0.72,
                 side: THREE.DoubleSide,
                 depthWrite: false,
                 blending: THREE.AdditiveBlending,
             });
+            const beamFront = new THREE.Mesh(beamGeo, beamMatFront);
+            beamFront.position.z = 0.02;
+            beamGroup.add(beamFront);
 
-            const beam = new THREE.Mesh(beamGeo, beamMat);
-            beam.position.y = -0.43; // Connects directly under the panel
-            panel.add(beam);
+            const beamMatBack = new THREE.MeshBasicMaterial({
+                map: beamTexture,
+                transparent: true,
+                opacity: 0.35,
+                side: THREE.DoubleSide,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+            });
+            const beamBack = new THREE.Mesh(beamGeo, beamMatBack);
+            beamBack.position.z = -0.05;
+            beamBack.scale.set(0.94, 1, 1);
+            beamGroup.add(beamBack);
 
-            // 3. Soft circular glow sitting flat on the pedestal
+            // 3. Halo circulaire lumineux fixe sur le socle
             const baseGlowGeo = new THREE.PlaneGeometry(0.9, 0.9);
             baseGlowGeo.rotateX(-Math.PI / 2);
             const baseGlowMat = new THREE.MeshBasicMaterial({
@@ -170,14 +222,20 @@ export class HologramView {
             const entry = {
                 index,
                 group,
-                panel,
-                beam,
+                cardGroup,
+                backPanel,
+                frontPanel,
+                beamGroup,
+                beamFront,
+                beamBack,
                 baseGlow,
-                canvas,
-                texture,
-                baseY,
+                backCanvas,
+                frontCanvas,
+                backTexture,
+                frontTexture,
                 targetScale: 1,
-                targetBeamOpacity: 0.85,
+                targetBeamFrontOpacity: 0.72,
+                targetBeamBackOpacity: 0.35,
                 targetBaseGlowOpacity: 0.75,
                 isHovered: false,
                 isCollapsed: false,
@@ -185,7 +243,7 @@ export class HologramView {
 
             this.drawPanel(entry, content.pedestals[index], content.ui.previewHint);
             this.holograms.push(entry);
-            this.hitTargets.push(panel);
+            this.hitTargets.push(backPanel);
         });
 
         this.sharedResources = { beamTexture, baseGlowTexture, beamGeo };
@@ -193,71 +251,72 @@ export class HologramView {
     }
 
     /**
-     * Draws the holographic preview card onto the canvas texture.
+     * Dessine la couche arrière (fond/scanlines) et la couche avant (texte/coins) séparément.
      */
     drawPanel(entry, item, hintText) {
         if (!item) return;
-        const { canvas, texture } = entry;
-        const ctx = canvas.getContext('2d');
-        const w = canvas.width;
-        const h = canvas.height;
+        const { backCanvas, frontCanvas, backTexture, frontTexture } = entry;
+        const w = backCanvas.width;
+        const h = backCanvas.height;
         const cut = 22;
 
-        ctx.clearRect(0, 0, w, h);
+        const traceCardPath = (ctx, pad = 6) => {
+            ctx.beginPath();
+            ctx.moveTo(cut, pad);
+            ctx.lineTo(w - cut, pad);
+            ctx.lineTo(w - pad, cut);
+            ctx.lineTo(w - pad, h - cut);
+            ctx.lineTo(w - cut, h - pad);
+            ctx.lineTo(cut, h - pad);
+            ctx.lineTo(pad, h - cut);
+            ctx.lineTo(pad, cut);
+            ctx.closePath();
+        };
 
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(cut, 6);
-        ctx.lineTo(w - cut, 6);
-        ctx.lineTo(w - 6, cut);
-        ctx.lineTo(w - 6, h - cut);
-        ctx.lineTo(w - cut, h - 6);
-        ctx.lineTo(cut, h - 6);
-        ctx.lineTo(6, h - cut);
-        ctx.lineTo(6, cut);
-        ctx.closePath();
+        // --- Couche arrière : fond + scanlines + bordure ---
+        const bCtx = backCanvas.getContext('2d');
+        bCtx.clearRect(0, 0, w, h);
 
-        ctx.fillStyle = 'rgba(7, 22, 38, 0.78)';
-        ctx.fill();
+        bCtx.save();
+        traceCardPath(bCtx, 6);
+        bCtx.fillStyle = 'rgba(7, 22, 38, 0.76)';
+        bCtx.fill();
 
-        ctx.clip();
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.06)';
+        bCtx.clip();
+        bCtx.fillStyle = 'rgba(56, 189, 248, 0.06)';
         for (let y = 0; y < h; y += 6) {
-            ctx.fillRect(0, y, w, 2);
+            bCtx.fillRect(0, y, w, 2);
         }
-        ctx.restore();
+        bCtx.restore();
 
-        ctx.beginPath();
-        ctx.moveTo(cut, 6);
-        ctx.lineTo(w - cut, 6);
-        ctx.lineTo(w - 6, cut);
-        ctx.lineTo(w - 6, h - cut);
-        ctx.lineTo(w - cut, h - 6);
-        ctx.lineTo(cut, h - 6);
-        ctx.lineTo(6, h - cut);
-        ctx.lineTo(6, cut);
-        ctx.closePath();
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
-        ctx.lineWidth = 3;
-        ctx.stroke();
+        traceCardPath(bCtx, 6);
+        bCtx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+        bCtx.lineWidth = 3;
+        bCtx.stroke();
+        backTexture.needsUpdate = true;
 
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = '600 18px system-ui, sans-serif';
-        ctx.fillText(item.tag.toUpperCase(), 32, 52);
+        // --- Couche avant : texte + coins lumineux (en relief) ---
+        const fCtx = frontCanvas.getContext('2d');
+        fCtx.clearRect(0, 0, w, h);
 
-        ctx.fillStyle = '#e0f2fe';
-        ctx.font = '700 30px system-ui, sans-serif';
-        this.wrapText(ctx, item.title, 32, 98, w - 64, 36, 2);
 
-        ctx.fillStyle = '#93c5fd';
-        ctx.font = '400 20px system-ui, sans-serif';
-        this.wrapText(ctx, item.teaser, 32, 168, w - 64, 28, 2);
+        fCtx.fillStyle = '#38bdf8';
+        fCtx.font = '600 18px system-ui, sans-serif';
+        fCtx.fillText(item.tag.toUpperCase(), 32, 52);
 
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.9)';
-        ctx.font = '600 18px system-ui, sans-serif';
-        ctx.fillText(hintText, 32, h - 28);
+        fCtx.fillStyle = '#e0f2fe';
+        fCtx.font = '700 30px system-ui, sans-serif';
+        this.wrapText(fCtx, item.title, 32, 98, w - 64, 36, 2);
 
-        texture.needsUpdate = true;
+        fCtx.fillStyle = '#93c5fd';
+        fCtx.font = '400 20px system-ui, sans-serif';
+        this.wrapText(fCtx, item.teaser, 32, 168, w - 64, 28, 2);
+
+        fCtx.fillStyle = 'rgba(56, 189, 248, 0.95)';
+        fCtx.font = '600 18px system-ui, sans-serif';
+        fCtx.fillText(hintText, 32, h - 28);
+
+        frontTexture.needsUpdate = true;
     }
 
     wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
@@ -300,7 +359,8 @@ export class HologramView {
         const entry = this.holograms[index];
         if (!entry) return;
         entry.isCollapsed = isCollapsed;
-        entry.targetBeamOpacity = isCollapsed ? 0.0 : 0.85;
+        entry.targetBeamFrontOpacity = isCollapsed ? 0.0 : 0.72;
+        entry.targetBeamBackOpacity = isCollapsed ? 0.0 : 0.35;
         entry.targetBaseGlowOpacity = isCollapsed ? 0.15 : 0.75;
     }
 
@@ -310,7 +370,7 @@ export class HologramView {
             return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
         }
         const worldPos = new THREE.Vector3();
-        entry.panel.getWorldPosition(worldPos);
+        entry.cardGroup.getWorldPosition(worldPos);
         worldPos.project(camera);
 
         const rect = domElement.getBoundingClientRect();
@@ -322,24 +382,37 @@ export class HologramView {
 
     update(elapsed, camera) {
         this.holograms.forEach((entry, i) => {
-            const bob = Math.sin(elapsed * 1.8 + i) * 0.05;
-            entry.group.position.y = entry.baseY + bob * this.scale;
-            // Keep the pedestal halo anchored firmly on top of the stone
-            entry.baseGlow.position.y = -0.89 - bob;
+            // Seule la carte flotte ; le faisceau et le halo restent fixes sur le socle
+            const bob = Math.sin(elapsed * 1.6 - i * 0.6) * 0.03;
+            entry.cardGroup.position.y = bob;
 
-            entry.panel.lookAt(camera.position.x, entry.group.position.y, camera.position.z);
+            // Orientation en coordonnées monde (compatible avec la rotation du monde autour de la caméra)
+            entry.cardGroup.getWorldPosition(this.tmpWorldPos);
+            entry.cardGroup.lookAt(camera.position.x, this.tmpWorldPos.y, camera.position.z);
 
+            entry.beamGroup.getWorldPosition(this.tmpWorldPos);
+            entry.beamGroup.lookAt(camera.position.x, this.tmpWorldPos.y, camera.position.z);
+
+            // Animation survol / repli
             const desiredScaleY = entry.isCollapsed ? 0.01 : entry.targetScale;
-            entry.panel.scale.x += (entry.targetScale - entry.panel.scale.x) * 0.18;
-            entry.panel.scale.y += (desiredScaleY - entry.panel.scale.y) * 0.18;
-            entry.panel.material.opacity = THREE.MathUtils.lerp(
-                entry.panel.material.opacity,
-                entry.isCollapsed ? 0 : 0.95,
+            entry.cardGroup.scale.x += (entry.targetScale - entry.cardGroup.scale.x) * 0.18;
+            entry.cardGroup.scale.y += (desiredScaleY - entry.cardGroup.scale.y) * 0.18;
+
+            entry.backPanel.material.opacity = THREE.MathUtils.lerp(
+                entry.backPanel.material.opacity,
+                entry.isCollapsed ? 0 : 0.92,
+                0.18
+            );
+            entry.frontPanel.material.opacity = THREE.MathUtils.lerp(
+                entry.frontPanel.material.opacity,
+                entry.isCollapsed ? 0 : 0.98,
                 0.18
             );
 
-            entry.beam.material.opacity +=
-                (entry.targetBeamOpacity - entry.beam.material.opacity) * 0.18;
+            entry.beamFront.material.opacity +=
+                (entry.targetBeamFrontOpacity - entry.beamFront.material.opacity) * 0.18;
+            entry.beamBack.material.opacity +=
+                (entry.targetBeamBackOpacity - entry.beamBack.material.opacity) * 0.18;
             entry.baseGlow.material.opacity +=
                 (entry.targetBaseGlowOpacity - entry.baseGlow.material.opacity) * 0.18;
         });
@@ -347,12 +420,15 @@ export class HologramView {
 
     dispose() {
         this.holograms.forEach((entry) => {
-            entry.panel.geometry.dispose();
-            entry.panel.material.dispose();
-            entry.beam.material.dispose();
+            entry.backPanel.geometry.dispose();
+            entry.backPanel.material.dispose();
+            entry.frontPanel.material.dispose();
+            entry.beamFront.material.dispose();
+            entry.beamBack.material.dispose();
             entry.baseGlow.geometry.dispose();
             entry.baseGlow.material.dispose();
-            entry.texture.dispose();
+            entry.backTexture.dispose();
+            entry.frontTexture.dispose();
             if (entry.group.parent) entry.group.parent.remove(entry.group);
         });
         if (this.sharedResources) {

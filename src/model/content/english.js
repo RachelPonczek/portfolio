@@ -1,6 +1,5 @@
 export const contentEn = {
     ui: {
-        subtitle: 'Click a hologram to explore',
         close: 'Close',
         langToggle: 'FR',
         previewHint: '[ Click to inspect ]',
@@ -8,6 +7,27 @@ export const contentEn = {
         skillsLabel: 'Skills Developed',
         evidenceLabel: 'Evidence / Proof',
         linksLabel: 'Links',
+
+        menu: {
+            tag: 'Menu - Pause',
+            title: 'Rachel Ponczek--Flores',
+            role: 'Computer Science student — IUT de Montpellier-Sète',
+            aboutTitle: 'About this portfolio',
+            aboutText:
+                'This interactive 3D portfolio brings together my background, academic and personal projects, and the technical skills developed during my studies.',
+            controlsTitle: 'Controls',
+            controlsText:
+                'Move the mouse to look around · Click any hologram (00 to 04) to inspect its card · Press Escape to toggle this menu.',
+            contactTitle: 'Contacts',
+            emailLabel: 'Email',
+            email: 'rachelponczek@gmail.com', // replace me
+            linkedinLabel: 'LinkedIn',
+            linkedinUrl: 'https://www.linkedin.com/', // replace me
+            githubLabel: 'GitHub',
+            githubUrl: 'https://github.com/', // replace me
+            langLabel: 'Language',
+            closeBtn: 'Resume exploration',
+        },
     },
 
     pedestals: [

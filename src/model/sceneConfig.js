@@ -6,8 +6,8 @@ export const SceneConfig = {
         fov: 65,
         near: 0.1,
         far: 1000,
-        startPos: { x: 4.13, y: 7.0, z: -3.27 },
-        lookAtTarget: { x: 4.42, y: 6.68, z: 6.84 },
+        startPos: { x: 4.17, y: 7.0, z: -1.75 },
+        lookAtTarget: { x: 4.42, y: 8, z: 6.84 },
     },
 
     sceneCenter: { x: 4.13, y: 2.64, z: -3.27 },

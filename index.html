@@ -23,11 +23,6 @@
         <!-- Conteneur WebGL -->
         <canvas id="scene"></canvas>
 
-        <div id="hud">
-            <h1>Rachel Ponczek</h1>
-            <p id="hud-subtitle"></p>
-        </div>
-
         <button id="lang-btn" type="button">EN</button>
 
         <!-- Glowing transition line -->
@@ -42,6 +37,39 @@
                     <h2 id="holo-title"></h2>
                 </div>
                 <div id="holo-body"></div>
+            </div>
+        </div>
+
+        <!-- Menu Pause (Échap) -->
+        <div class="pause-menu" id="pause-menu" aria-hidden="true">
+            <div class="pause-card" role="dialog" aria-modal="true">
+                <div class="preview-tag" id="menu-tag"></div>
+                <h2 id="menu-title"></h2>
+                <p class="pause-role" id="menu-role"></p>
+
+                <div class="pause-section">
+                    <h3 id="menu-about-title"></h3>
+                    <p id="menu-about-text"></p>
+                </div>
+
+                <div class="pause-section">
+                    <h3 id="menu-controls-title"></h3>
+                    <p id="menu-controls-text"></p>
+                </div>
+
+                <div class="pause-section">
+                    <h3 id="menu-contact-title"></h3>
+                    <div class="pause-contacts">
+                        <a id="menu-email" class="card-link" href="#"></a>
+                        <a id="menu-linkedin" class="card-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+                        <a id="menu-github" class="card-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+                    </div>
+                </div>
+
+                <div class="pause-actions">
+                    <button type="button" class="card-link" id="menu-lang-btn"></button>
+                    <button type="button" class="card-link pause-close-btn" id="menu-close-btn"></button>
+                </div>
             </div>
         </div>
 

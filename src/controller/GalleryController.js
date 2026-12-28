@@ -48,6 +48,16 @@ export class GalleryController {
         this.onPointerMove = (e) => this.handlePointerMove(e);
         this.onClick = (e) => this.handleClick(e);
         this.onLangToggle = () => this.toggleLanguage();
+
+        this.pauseMenu = document.querySelector('#pause-menu');
+        this.menuLangBtn = document.querySelector('#menu-lang-btn');
+        this.menuCloseBtn = document.querySelector('#menu-close-btn');
+
+        this.onKeyDown = (e) => {
+            if (e.key === 'Escape') this.togglePauseMenu();
+        };
+        this.onMenuClose = () => this.togglePauseMenu(false);
+        this.updateMenuLanguage(this.content);
     }
 
     async init() {
@@ -55,6 +65,10 @@ export class GalleryController {
         this.rendererView.domElement.addEventListener('pointermove', this.onPointerMove);
         this.rendererView.domElement.addEventListener('click', this.onClick);
         this.modalView.langBtn.addEventListener('click', this.onLangToggle);
+
+        window.addEventListener('keydown', this.onKeyDown);
+        if (this.menuLangBtn) this.menuLangBtn.addEventListener('click', this.onLangToggle);
+        if (this.menuCloseBtn) this.menuCloseBtn.addEventListener('click', this.onMenuClose);
 
         try {
             const [hdriTexture, model] = await Promise.all([
@@ -71,10 +85,16 @@ export class GalleryController {
             this.lightView.configureLights(model, this.sceneView.scene);
             this.sceneView.add(model);
 
+
             // Build the 5 floating holograms + projection cones above the pedestals
             this.hologramView.createFromModel(model, this.sceneView.scene, this.content);
 
+            this.hintBar = document.querySelector('#hint-bar');
+            if (this.hintBar) this.hintBar.textContent = this.content.ui.hintBar;
+
             this.loaderOverlay.hide();
+            this.togglePauseMenu(true);
+            this.start();
             this.start();
         } catch (error) {
             console.error('Error initializing scene:', error);
@@ -91,6 +111,8 @@ export class GalleryController {
 
         this.modalView.updateLanguage(this.content);
         this.hologramView.updateLanguage(this.content);
+        this.updateMenuLanguage(this.content);
+        if (this.hintBar) this.hintBar.textContent = this.content.ui.hintBar;
     }
 
     getHitIndex(event) {
@@ -123,6 +145,8 @@ export class GalleryController {
     handleClick(event) {
         const hitIndex = this.getHitIndex(event);
         if (hitIndex === null) return;
+
+        if (this.hintBar) this.hintBar.classList.add('hidden'); // <-- ICI
 
         const screenPos = this.hologramView.getScreenPosition(
             hitIndex,
@@ -160,9 +184,68 @@ export class GalleryController {
         this.rendererView.domElement.removeEventListener('click', this.onClick);
         this.modalView.langBtn.removeEventListener('click', this.onLangToggle);
 
+        window.removeEventListener('keydown', this.onKeyDown);
+        if (this.menuLangBtn) this.menuLangBtn.removeEventListener('click', this.onLangToggle);
+        if (this.menuCloseBtn) this.menuCloseBtn.removeEventListener('click', this.onMenuClose);
+
         this.cameraController.dispose();
         this.hologramView.dispose();
         this.sceneView.dispose();
         this.rendererView.dispose();
+    }
+
+    togglePauseMenu(forceState) {
+        if (!this.pauseMenu) return;
+        const shouldOpen =
+            typeof forceState === 'boolean'
+                ? forceState
+                : !this.pauseMenu.classList.contains('active');
+
+        this.pauseMenu.classList.toggle('active', shouldOpen);
+        this.pauseMenu.setAttribute('aria-hidden', String(!shouldOpen));
+    }
+
+    updateMenuLanguage(content) {
+        const m = content?.ui?.menu;
+        if (!m) return;
+
+        const setText = (id, text) => {
+            const el = document.querySelector(id);
+            if (el) el.textContent = text;
+        };
+
+        setText('#menu-tag', m.tag);
+        setText('#menu-title', m.title);
+        setText('#menu-role', m.role);
+        setText('#menu-about-title', m.aboutTitle);
+        setText('#menu-about-text', m.aboutText);
+        setText('#menu-controls-title', m.controlsTitle);
+        setText('#menu-controls-text', m.controlsText);
+        setText('#menu-contact-title', m.contactTitle);
+
+        const emailEl = document.querySelector('#menu-email');
+        if (emailEl) {
+            emailEl.textContent = `${m.emailLabel}: ${m.email}`;
+            emailEl.href = `mailto:${m.email}`;
+        }
+
+        const linkedinEl = document.querySelector('#menu-linkedin');
+        if (linkedinEl) {
+            linkedinEl.textContent = m.linkedinLabel;
+            linkedinEl.href = m.linkedinUrl;
+        }
+
+        const githubEl = document.querySelector('#menu-github');
+        if (githubEl) {
+            githubEl.textContent = m.githubLabel;
+            githubEl.href = m.githubUrl;
+        }
+
+        if (this.menuLangBtn) {
+            this.menuLangBtn.textContent = `${m.langLabel} : ${this.lang === 'fr' ? 'FR → EN' : 'EN → FR'}`;
+        }
+        if (this.menuCloseBtn) {
+            this.menuCloseBtn.textContent = m.closeBtn;
+        }
     }
 }
