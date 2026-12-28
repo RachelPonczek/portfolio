@@ -12,7 +12,6 @@ export class AssetLoader {
         );
         this.gltfLoader.setDRACOLoader(this.dracoLoader);
     }
-
     /**
      * Loads a .glb/.gltf model and calls onProgress(percent) while downloading.
      */
@@ -31,7 +30,6 @@ export class AssetLoader {
             );
         });
     }
-
     /**
      * Loads an .hdr environment texture.
      */

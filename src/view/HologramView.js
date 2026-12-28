@@ -9,16 +9,12 @@ export class HologramView {
         this.tmpWorldPos = new THREE.Vector3();
     }
 
-    /**
-     * Texture de faisceau avec dégradé vertical et fines stries lumineuses.
-     */
     createBeamTexture() {
         const canvas = document.createElement('canvas');
         canvas.width = 128;
         canvas.height = 128;
         const ctx = canvas.getContext('2d');
 
-        // Dégradé principal (lumineux en bas, transparent en haut)
         const grad = ctx.createLinearGradient(0, canvas.height, 0, 0);
         grad.addColorStop(0.0, 'rgba(56, 189, 248, 0.55)');
         grad.addColorStop(0.35, 'rgba(56, 189, 248, 0.24)');
@@ -27,7 +23,6 @@ export class HologramView {
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        // Fines stries verticales pour donner de la matière
         ctx.globalCompositeOperation = 'lighter';
         for (let x = 8; x < canvas.width; x += 14) {
             const rayGrad = ctx.createLinearGradient(0, canvas.height, 0, 0);
@@ -43,9 +38,6 @@ export class HologramView {
         return texture;
     }
 
-    /**
-     * Halo radial doux posé à plat sur le socle.
-     */
     createBaseGlowTexture() {
         const canvas = document.createElement('canvas');
         canvas.width = 128;
@@ -66,10 +58,6 @@ export class HologramView {
         return texture;
     }
 
-    /**
-     * Géométrie trapézoïdale alignée sur la largeur de la carte en haut
-     * et resserrée au niveau du socle en bas.
-     */
     createTrapezoidGeometry(topWidth, bottomWidth, height) {
         const tw = topWidth / 2;
         const bw = bottomWidth / 2;
@@ -97,9 +85,6 @@ export class HologramView {
         return geo;
     }
 
-    /**
-     * Crée les 5 hologrammes multicouches et leurs faisceaux statiques.
-     */
     createFromModel(model, scene, content) {
         this.dispose();
 
@@ -121,17 +106,14 @@ export class HologramView {
             const center = new THREE.Vector3();
             box.getCenter(center);
 
-            // Groupe principal fixe sur le socle
             const group = new THREE.Group();
             const baseY = box.max.y + 0.9 * this.scale;
             group.position.set(center.x, baseY, center.z);
             group.scale.setScalar(this.scale);
 
-            // 1. Groupe flottant de la carte (contient les couches de relief)
             const cardGroup = new THREE.Group();
             group.add(cardGroup);
 
-            // Couche arrière : fond sombre + scanlines + cadre (sert aussi de hit target)
             const backCanvas = document.createElement('canvas');
             backCanvas.width = 512;
             backCanvas.height = 300;
@@ -153,7 +135,6 @@ export class HologramView {
             backPanel.name = `hologram_panel_${index}`;
             cardGroup.add(backPanel);
 
-            // Couche avant : texte et coins lumineux (effet parallaxe)
             const frontCanvas = document.createElement('canvas');
             frontCanvas.width = 512;
             frontCanvas.height = 300;
@@ -172,7 +153,6 @@ export class HologramView {
             frontPanel.position.z = 0.035;
             cardGroup.add(frontPanel);
 
-            // 2. Faisceau volumétrique statique (2 plans légèrement espacés pour le relief)
             const beamGroup = new THREE.Group();
             beamGroup.position.y = -0.43;
             group.add(beamGroup);
@@ -202,7 +182,6 @@ export class HologramView {
             beamBack.scale.set(0.94, 1, 1);
             beamGroup.add(beamBack);
 
-            // 3. Halo circulaire lumineux fixe sur le socle
             const baseGlowGeo = new THREE.PlaneGeometry(0.9, 0.9);
             baseGlowGeo.rotateX(-Math.PI / 2);
             const baseGlowMat = new THREE.MeshBasicMaterial({
@@ -250,9 +229,6 @@ export class HologramView {
         return this.holograms;
     }
 
-    /**
-     * Dessine la couche arrière (fond/scanlines) et la couche avant (texte/coins) séparément.
-     */
     drawPanel(entry, item, hintText) {
         if (!item) return;
         const { backCanvas, frontCanvas, backTexture, frontTexture } = entry;
@@ -273,7 +249,6 @@ export class HologramView {
             ctx.closePath();
         };
 
-        // --- Couche arrière : fond + scanlines + bordure ---
         const bCtx = backCanvas.getContext('2d');
         bCtx.clearRect(0, 0, w, h);
 
@@ -295,7 +270,6 @@ export class HologramView {
         bCtx.stroke();
         backTexture.needsUpdate = true;
 
-        // --- Couche avant : texte + coins lumineux (en relief) ---
         const fCtx = frontCanvas.getContext('2d');
         fCtx.clearRect(0, 0, w, h);
 
@@ -382,18 +356,15 @@ export class HologramView {
 
     update(elapsed, camera) {
         this.holograms.forEach((entry, i) => {
-            // Seule la carte flotte ; le faisceau et le halo restent fixes sur le socle
             const bob = Math.sin(elapsed * 1.6 - i * 0.6) * 0.03;
             entry.cardGroup.position.y = bob;
 
-            // Orientation en coordonnées monde (compatible avec la rotation du monde autour de la caméra)
             entry.cardGroup.getWorldPosition(this.tmpWorldPos);
             entry.cardGroup.lookAt(camera.position.x, this.tmpWorldPos.y, camera.position.z);
 
             entry.beamGroup.getWorldPosition(this.tmpWorldPos);
             entry.beamGroup.lookAt(camera.position.x, this.tmpWorldPos.y, camera.position.z);
 
-            // Animation survol / repli
             const desiredScaleY = entry.isCollapsed ? 0.01 : entry.targetScale;
             entry.cardGroup.scale.x += (entry.targetScale - entry.cardGroup.scale.x) * 0.18;
             entry.cardGroup.scale.y += (desiredScaleY - entry.cardGroup.scale.y) * 0.18;

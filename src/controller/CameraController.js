@@ -5,7 +5,6 @@ export class CameraController {
         this.camera = camera;
         this.domElement = domElement;
 
-        // Position de départ et direction initiale (vers la statue)
         this.camera.position.set(
             cameraConfig.startPos.x,
             cameraConfig.startPos.y,
@@ -18,22 +17,20 @@ export class CameraController {
             cameraConfig.lookAtTarget.z
         );
 
-        // Angles courants (extraits de l'orientation initiale)
         const euler = new THREE.Euler().setFromQuaternion(this.camera.quaternion, 'YXZ');
         this.yaw = euler.y;
         this.pitch = euler.x;
 
-        // Réglages de confort
-        this.deadzone = 0.12;        // Zone neutre au centre (12% autour du milieu)
-        this.maxYawSpeed = 0.032;    // Vitesse max gauche / droite
-        this.maxPitchSpeed = 0.02;   // Vitesse max haut / bas
-        this.minPitch = -Math.PI / 4; // Limite regard vers le bas (-45°)
-        this.maxPitch = Math.PI / 4;  // Limite regard vers le haut (+45°)
+        this.deadzone = 0.12;
+        this.maxYawSpeed = 0.032;
+        this.maxPitchSpeed = 0.02;
+        this.minPitch = -Math.PI / 4;
+        this.maxPitch = Math.PI / 4;
 
-        // Position normalisée de la souris (-1 à +1)
         this.mouseX = 0;
         this.mouseY = 0;
         this.pointerActive = false;
+        this.paused = false;
 
         this.onPointerMove = (e) => {
             const rect = this.domElement.getBoundingClientRect();
@@ -52,9 +49,10 @@ export class CameraController {
         this.domElement.addEventListener('pointerleave', this.onPointerLeave);
     }
 
-    /**
-     * Remet la valeur à 0 dans la deadzone puis l'échelonne de 0 à ±1 en dehors.
-     */
+    setPaused(isPaused) {
+        this.paused = isPaused;
+    }
+
     applyDeadzone(value) {
         const abs = Math.abs(value);
         if (abs < this.deadzone) return 0;
@@ -63,21 +61,14 @@ export class CameraController {
     }
 
     update() {
-        // Met en pause la caméra si une carte holographique est ouverte
-        const overlay = document.querySelector('#holo-overlay');
-        const pauseMenu = document.querySelector('#pause-menu');
-        const isModalOpen = overlay && overlay.classList.contains('active');
-        const isMenuOpen = pauseMenu && pauseMenu.classList.contains('active');
-        if (!this.pointerActive || isModalOpen || isMenuOpen) return;
+        if (this.paused || !this.pointerActive) return;
 
         const dx = this.applyDeadzone(this.mouseX);
         const dy = this.applyDeadzone(this.mouseY);
 
         if (dx === 0 && dy === 0) return;
 
-        // Déplacer la souris à droite tourne la caméra vers la droite (yaw diminue en Three.js)
         this.yaw -= dx * this.maxYawSpeed;
-        // Déplacer la souris vers le haut lève la caméra (pitch augmente)
         this.pitch -= dy * this.maxPitchSpeed;
         this.pitch = THREE.MathUtils.clamp(this.pitch, this.minPitch, this.maxPitch);
 

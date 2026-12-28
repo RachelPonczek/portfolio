@@ -14,7 +14,6 @@ export class PedestalModel {
             metalness: 0.5,
         });
     }
-
     /**
      * Finds pedestals inside the loaded glTF model and adds markers above them.
      * Returns the created marker meshes so the scene can add them.
@@ -40,7 +39,6 @@ export class PedestalModel {
 
         return this.markers;
     }
-
     /**
      * Gently floats the markers up and down every frame.
      */
