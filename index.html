@@ -1,28 +1,50 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Rachel Ponczek</title>
-    <link rel="stylesheet" href="./css/style.css">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Portfolio Rachel Ponczek</title>
+        <link rel="stylesheet" href="./css/style.css">
 
-    <!-- Import Map pour Three.src sans bundler -->
-    <script type="importmap">
-        {
-          "imports": {
-            "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-          }
-        }
-    </script>
-</head>
-<body>
-<!-- Écran de chargement -->
-<div id="loader">Chargement de la galerie 3D…</div>
+        <!-- Import Map pour Three.src sans bundler -->
+        <script type="importmap">
+            {
+              "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+              }
+            }
+        </script>
+    </head>
+    <body>
+        <!-- Écran de chargement -->
+        <div id="loader">Chargement de la galerie 3D…</div>
 
-<!-- Conteneur WebGL -->
-<canvas id="scene"></canvas>
+        <!-- Conteneur WebGL -->
+        <canvas id="scene"></canvas>
 
-<script type="module" src="./src/main.js"></script>
-</body>
+        <div id="hud">
+            <h1>Rachel Ponczek</h1>
+            <p id="hud-subtitle"></p>
+        </div>
+
+        <button id="lang-btn" type="button">EN</button>
+
+        <!-- Glowing transition line -->
+        <div class="glow-line" id="glow-line"></div>
+
+        <!-- Expanded holographic card -->
+        <div class="holo-overlay" id="holo-overlay">
+            <div class="holo-card" id="holo-card" role="dialog" aria-modal="true">
+                <button class="close-btn" id="holo-close" type="button" aria-label="Close">✕</button>
+                <div class="card-header">
+                    <div class="preview-tag" id="holo-tag"></div>
+                    <h2 id="holo-title"></h2>
+                </div>
+                <div id="holo-body"></div>
+            </div>
+        </div>
+
+        <script type="module" src="./src/main.js"></script>
+    </body>
 </html>
