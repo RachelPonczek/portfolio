@@ -7,6 +7,7 @@ import { LightView } from '../view/LightView.js';
 import { LoaderOverlayView } from '../view/LoaderOverlayView.js';
 import { HologramView } from '../view/HologramView.js';
 import { ModalView } from '../view/ModalView.js';
+import { MenuView } from '../view/MenuView.js';
 import { CameraController } from './CameraController.js';
 
 export class GalleryController {
@@ -19,10 +20,13 @@ export class GalleryController {
         this.lang = getInitialLanguage();
         this.content = getContent(this.lang);
 
+        // State
+        this.isModalOpen = false;
+        this.hoveredIndex = null;
+
         // Raycaster for hover / click on 3D holograms
         this.raycaster = new THREE.Raycaster();
         this.pointer = new THREE.Vector2();
-        this.hoveredIndex = null;
 
         // Models
         this.assetLoader = new AssetLoader();
@@ -34,7 +38,10 @@ export class GalleryController {
         this.lightView = new LightView(config.lighting, config.sceneCenter);
         this.hologramView = new HologramView(config.pedestalNames);
         this.modalView = new ModalView();
+        this.menuView = new MenuView();
+
         this.modalView.updateLanguage(this.content);
+        this.menuView.updateLanguage(this.content, this.lang);
 
         // Camera Controller
         this.cameraController = new CameraController(
@@ -43,32 +50,32 @@ export class GalleryController {
             config.camera
         );
 
-        // Bound event handlers so dispose() can cleanly remove them
+        // Bound event handlers
         this.onResize = () => this.rendererView.handleResize(this.sceneView.camera);
         this.onPointerMove = (e) => this.handlePointerMove(e);
         this.onClick = (e) => this.handleClick(e);
         this.onLangToggle = () => this.toggleLanguage();
-
-        this.pauseMenu = document.querySelector('#pause-menu');
-        this.menuLangBtn = document.querySelector('#menu-lang-btn');
-        this.menuCloseBtn = document.querySelector('#menu-close-btn');
-
         this.onKeyDown = (e) => {
             if (e.key === 'Escape') this.togglePauseMenu();
         };
         this.onMenuClose = () => this.togglePauseMenu(false);
-        this.updateMenuLanguage(this.content);
     }
 
     async init() {
         window.addEventListener('resize', this.onResize);
+        window.addEventListener('keydown', this.onKeyDown);
         this.rendererView.domElement.addEventListener('pointermove', this.onPointerMove);
         this.rendererView.domElement.addEventListener('click', this.onClick);
-        this.modalView.langBtn.addEventListener('click', this.onLangToggle);
 
-        window.addEventListener('keydown', this.onKeyDown);
-        if (this.menuLangBtn) this.menuLangBtn.addEventListener('click', this.onLangToggle);
-        if (this.menuCloseBtn) this.menuCloseBtn.addEventListener('click', this.onMenuClose);
+        if (this.modalView.langBtn) {
+            this.modalView.langBtn.addEventListener('click', this.onLangToggle);
+        }
+        if (this.menuView.langBtn) {
+            this.menuView.langBtn.addEventListener('click', this.onLangToggle);
+        }
+        if (this.menuView.closeBtn) {
+            this.menuView.closeBtn.addEventListener('click', this.onMenuClose);
+        }
 
         try {
             const [hdriTexture, model] = await Promise.all([
@@ -85,16 +92,10 @@ export class GalleryController {
             this.lightView.configureLights(model, this.sceneView.scene);
             this.sceneView.add(model);
 
-
-            // Build the 5 floating holograms + projection cones above the pedestals
             this.hologramView.createFromModel(model, this.sceneView.scene, this.content);
 
-            this.hintBar = document.querySelector('#hint-bar');
-            if (this.hintBar) this.hintBar.textContent = this.content.ui.hintBar;
-
             this.loaderOverlay.hide();
-            this.togglePauseMenu(true);
-            this.start();
+            this.togglePauseMenu(true); // Menu affiché d'office au démarrage
             this.start();
         } catch (error) {
             console.error('Error initializing scene:', error);
@@ -104,15 +105,27 @@ export class GalleryController {
         }
     }
 
+    syncCameraPause() {
+        this.cameraController.setPaused(this.isModalOpen || this.menuView.isOpen());
+    }
+
+    togglePauseMenu(forceState) {
+        if (typeof forceState === 'boolean') {
+            this.menuView.setOpen(forceState);
+        } else {
+            this.menuView.toggle();
+        }
+        this.syncCameraPause();
+    }
+
     toggleLanguage() {
         this.lang = this.lang === 'fr' ? 'en' : 'fr';
         localStorage.setItem('portfolio_lang', this.lang);
         this.content = getContent(this.lang);
 
         this.modalView.updateLanguage(this.content);
+        this.menuView.updateLanguage(this.content, this.lang);
         this.hologramView.updateLanguage(this.content);
-        this.updateMenuLanguage(this.content);
-        if (this.hintBar) this.hintBar.textContent = this.content.ui.hintBar;
     }
 
     getHitIndex(event) {
@@ -126,6 +139,8 @@ export class GalleryController {
     }
 
     handlePointerMove(event) {
+        if (this.isModalOpen || this.menuView.isOpen()) return;
+
         const hitIndex = this.getHitIndex(event);
         if (hitIndex === this.hoveredIndex) return;
 
@@ -138,15 +153,20 @@ export class GalleryController {
             this.hologramView.setHovered(hitIndex, true);
             this.rendererView.domElement.style.cursor = 'pointer';
         } else {
-            this.rendererView.domElement.style.cursor = 'grab';
+            this.rendererView.domElement.style.cursor = 'default';
         }
     }
 
     handleClick(event) {
+        console.log('hitTargets:', this.hologramView.hitTargets.length, 'hits:', this.raycaster.intersectObjects(this.hologramView.hitTargets));
+        if (this.menuView.isOpen()) return;
+
         const hitIndex = this.getHitIndex(event);
         if (hitIndex === null) return;
 
-        if (this.hintBar) this.hintBar.classList.add('hidden'); // <-- ICI
+        this.menuView.hideHintBar();
+        this.isModalOpen = true;
+        this.syncCameraPause();
 
         const screenPos = this.hologramView.getScreenPosition(
             hitIndex,
@@ -154,12 +174,12 @@ export class GalleryController {
             this.rendererView.domElement
         );
 
-        // Collapse the clicked 3D hologram & fade its cone
         this.hologramView.setCollapsed(hitIndex, true);
 
-        // Open the expanded holographic card from the hologram's screen height
         this.modalView.open(hitIndex, this.content, screenPos.y, (closedIndex) => {
             this.hologramView.setCollapsed(closedIndex, false);
+            this.isModalOpen = false;
+            this.syncCameraPause();
         });
     }
 
@@ -180,72 +200,23 @@ export class GalleryController {
             cancelAnimationFrame(this.animationId);
         }
         window.removeEventListener('resize', this.onResize);
+        window.removeEventListener('keydown', this.onKeyDown);
         this.rendererView.domElement.removeEventListener('pointermove', this.onPointerMove);
         this.rendererView.domElement.removeEventListener('click', this.onClick);
-        this.modalView.langBtn.removeEventListener('click', this.onLangToggle);
 
-        window.removeEventListener('keydown', this.onKeyDown);
-        if (this.menuLangBtn) this.menuLangBtn.removeEventListener('click', this.onLangToggle);
-        if (this.menuCloseBtn) this.menuCloseBtn.removeEventListener('click', this.onMenuClose);
+        if (this.modalView.langBtn) {
+            this.modalView.langBtn.removeEventListener('click', this.onLangToggle);
+        }
+        if (this.menuView.langBtn) {
+            this.menuView.langBtn.removeEventListener('click', this.onLangToggle);
+        }
+        if (this.menuView.closeBtn) {
+            this.menuView.closeBtn.removeEventListener('click', this.onMenuClose);
+        }
 
         this.cameraController.dispose();
         this.hologramView.dispose();
         this.sceneView.dispose();
         this.rendererView.dispose();
-    }
-
-    togglePauseMenu(forceState) {
-        if (!this.pauseMenu) return;
-        const shouldOpen =
-            typeof forceState === 'boolean'
-                ? forceState
-                : !this.pauseMenu.classList.contains('active');
-
-        this.pauseMenu.classList.toggle('active', shouldOpen);
-        this.pauseMenu.setAttribute('aria-hidden', String(!shouldOpen));
-    }
-
-    updateMenuLanguage(content) {
-        const m = content?.ui?.menu;
-        if (!m) return;
-
-        const setText = (id, text) => {
-            const el = document.querySelector(id);
-            if (el) el.textContent = text;
-        };
-
-        setText('#menu-tag', m.tag);
-        setText('#menu-title', m.title);
-        setText('#menu-role', m.role);
-        setText('#menu-about-title', m.aboutTitle);
-        setText('#menu-about-text', m.aboutText);
-        setText('#menu-controls-title', m.controlsTitle);
-        setText('#menu-controls-text', m.controlsText);
-        setText('#menu-contact-title', m.contactTitle);
-
-        const emailEl = document.querySelector('#menu-email');
-        if (emailEl) {
-            emailEl.textContent = `${m.emailLabel}: ${m.email}`;
-            emailEl.href = `mailto:${m.email}`;
-        }
-
-        const linkedinEl = document.querySelector('#menu-linkedin');
-        if (linkedinEl) {
-            linkedinEl.textContent = m.linkedinLabel;
-            linkedinEl.href = m.linkedinUrl;
-        }
-
-        const githubEl = document.querySelector('#menu-github');
-        if (githubEl) {
-            githubEl.textContent = m.githubLabel;
-            githubEl.href = m.githubUrl;
-        }
-
-        if (this.menuLangBtn) {
-            this.menuLangBtn.textContent = `${m.langLabel} : ${this.lang === 'fr' ? 'FR → EN' : 'EN → FR'}`;
-        }
-        if (this.menuCloseBtn) {
-            this.menuCloseBtn.textContent = m.closeBtn;
-        }
     }
 }

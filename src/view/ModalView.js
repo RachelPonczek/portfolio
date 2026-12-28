@@ -33,16 +33,17 @@ export class ModalView {
         }
     }
 
-    renderContent(item, ui) {
+    renderContent(item, ui = {}) {
         if (!item) return;
         this.tagEl.textContent = item.tag || '';
         this.titleEl.textContent = item.title || '';
         this.bodyEl.innerHTML = '';
 
         // Context & Analysis paragraphs
-        if (item.paragraphs?.length) {
+        if (Array.isArray(item.paragraphs) && item.paragraphs.length) {
             const section = this.createSection(ui.contextLabel);
             item.paragraphs.forEach((text) => {
+                if (!text) return;
                 const p = document.createElement('p');
                 p.textContent = text;
                 section.appendChild(p);
@@ -51,11 +52,12 @@ export class ModalView {
         }
 
         // Skills tags
-        if (item.skills?.length) {
+        if (Array.isArray(item.skills) && item.skills.length) {
             const section = this.createSection(ui.skillsLabel);
             const row = document.createElement('div');
             row.className = 'skills-row';
             item.skills.forEach((skill) => {
+                if (!skill) return;
                 const tag = document.createElement('span');
                 tag.className = 'skill-tag';
                 tag.textContent = skill;
@@ -66,53 +68,63 @@ export class ModalView {
         }
 
         // Evidence / Commented screenshots
-        if (item.images?.length) {
-            const section = this.createSection(ui.evidenceLabel);
-            item.images.forEach(({ src, alt, caption }) => {
-                const box = document.createElement('div');
-                box.className = 'evidence-item';
+        if (Array.isArray(item.images) && item.images.length) {
+            const validImages = item.images.filter((img) => img && img.src);
+            if (validImages.length) {
+                const section = this.createSection(ui.evidenceLabel);
+                validImages.forEach(({ src, alt, caption }) => {
+                    const box = document.createElement('div');
+                    box.className = 'evidence-item';
 
-                const img = document.createElement('img');
-                img.src = src;
-                img.alt = alt || '';
-                box.appendChild(img);
+                    const img = document.createElement('img');
+                    img.src = src;
+                    img.alt = alt || '';
+                    img.loading = 'lazy';
+                    img.onerror = () => box.remove(); // Cache proprement si l'image est introuvable
+                    box.appendChild(img);
 
-                if (caption) {
-                    const cap = document.createElement('div');
-                    cap.className = 'evidence-caption';
-                    cap.textContent = caption;
-                    box.appendChild(cap);
-                }
-                section.appendChild(box);
-            });
-            this.bodyEl.appendChild(section);
+                    if (caption) {
+                        const cap = document.createElement('div');
+                        cap.className = 'evidence-caption';
+                        cap.textContent = caption;
+                        box.appendChild(cap);
+                    }
+                    section.appendChild(box);
+                });
+                this.bodyEl.appendChild(section);
+            }
         }
 
         // Clickable links
-        if (item.links?.length) {
-            const section = this.createSection(ui.linksLabel);
-            const linksDiv = document.createElement('div');
-            linksDiv.className = 'card-links';
-            item.links.forEach(({ label, url }) => {
-                const a = document.createElement('a');
-                a.className = 'card-link';
-                a.href = url;
-                a.textContent = label;
-                a.target = '_blank';
-                a.rel = 'noopener noreferrer';
-                linksDiv.appendChild(a);
-            });
-            section.appendChild(linksDiv);
-            this.bodyEl.appendChild(section);
+        if (Array.isArray(item.links) && item.links.length) {
+            const validLinks = item.links.filter((l) => l && l.label && l.url);
+            if (validLinks.length) {
+                const section = this.createSection(ui.linksLabel);
+                const linksDiv = document.createElement('div');
+                linksDiv.className = 'card-links';
+                validLinks.forEach(({ label, url }) => {
+                    const a = document.createElement('a');
+                    a.className = 'card-link';
+                    a.href = url;
+                    a.textContent = label;
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                    linksDiv.appendChild(a);
+                });
+                section.appendChild(linksDiv);
+                this.bodyEl.appendChild(section);
+            }
         }
     }
 
     createSection(headingText) {
         const section = document.createElement('div');
         section.className = 'card-section';
-        const h3 = document.createElement('h3');
-        h3.textContent = headingText;
-        section.appendChild(h3);
+        if (headingText) {
+            const h3 = document.createElement('h3');
+            h3.textContent = headingText;
+            section.appendChild(h3);
+        }
         return section;
     }
 
